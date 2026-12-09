@@ -3,7 +3,7 @@ from pydantic import Field
 
 
 class Settings(BaseSettings):
-    PROJECT_NAME: str = ""
+    PROJECT_NAME: str = "Event Flow"
     DATABASE_URL: str = Field(default="")
     TEST_DATABASE_URL: str = Field(default="")
     SECRET_KEY: str = Field(default="")

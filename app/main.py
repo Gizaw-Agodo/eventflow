@@ -22,6 +22,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
+    description="Distributed webhook delivery infrastructure",
     debug=settings.DEBUG,
     lifespan=lifespan,
 )
