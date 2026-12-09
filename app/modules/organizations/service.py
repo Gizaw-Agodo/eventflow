@@ -1,22 +1,42 @@
+
+from uuid import UUID
+
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.exceptions import ConflictException
+from app.core.exceptions import ConflictException, NotFoundException
 from app.modules.organizations.models import Organization
 from app.modules.organizations.repository import OrganizationRepository
-from app.modules.organizations.schemas import OrganizationCreate
-from sqlalchemy.exc import IntegrityError
-from app.core.exceptions import ConflictException, NotFoundException
-from app.modules.organizations.schemas import OrganizationUpdate
-from uuid import UUID
+from app.modules.organizations.schemas import OrganizationCreate, OrganizationUpdate
+from app.modules.memberships.repository import MembershipRepository
+from app.modules.users.repository import UserRepository
+from app.modules.memberships.models import OrganizationMember
 
 
 class OrganizationService:
 
-    def __init__(self, db: AsyncSession):
-        self.repository = OrganizationRepository(db)
+    def __init__(
+        self,
+        db: AsyncSession,
+        repository: OrganizationRepository,
+        user_repository: UserRepository,
+        membership_repository: MembershipRepository,
+    ):
         self.db = db
+        self.repository = repository
+        self.user_repository = user_repository
+        self.membership_repository = membership_repository
 
-    async def create(self, data: OrganizationCreate) -> Organization:
+    async def create(
+        self,
+        data: OrganizationCreate,
+        owner_id: UUID,
+    ) -> Organization:
+        owner = await self.user_repository.get_by_id(owner_id)
+
+        if not owner:
+            raise NotFoundException("User not found")
+
         existing = await self.repository.get_by_slug(data.slug)
 
         if existing:
@@ -29,19 +49,27 @@ class OrganizationService:
 
         try:
             organization = await self.repository.create(organization)
+
+            membership = OrganizationMember(
+                organization_id=organization.id,
+                user_id=owner.id,
+                role="owner",
+            )
+
+            await self.membership_repository.create(membership)
+
             await self.db.commit()
             return organization
 
         except IntegrityError as exc:
             await self.db.rollback()
-            raise ConflictException("Organization slug already exists") from exc
+            raise ConflictException(
+                "Organization slug or membership already exists"
+            ) from exc
 
         except Exception:
             await self.db.rollback()
             raise
-
-    async def get_all(self) -> list[Organization]:
-        return await self.repository.get_all()
 
     async def get_by_id(self, organization_id: UUID) -> Organization:
         organization = await self.repository.get_by_id(organization_id)
@@ -50,6 +78,17 @@ class OrganizationService:
             raise NotFoundException("Organization not found")
 
         return organization
+
+    async def get_by_slug(self, slug: str) -> Organization:
+        organization = await self.repository.get_by_slug(slug)
+
+        if not organization:
+            raise NotFoundException("Organization not found")
+
+        return organization
+
+    async def get_all(self) -> list[Organization]:
+        return await self.repository.get_all()
 
     async def update(
         self,
@@ -76,7 +115,9 @@ class OrganizationService:
 
         except IntegrityError as exc:
             await self.db.rollback()
-            raise ConflictException("Organization slug already exists") from exc
+            raise ConflictException(
+                "Organization slug already exists"
+            ) from exc
 
         except Exception:
             await self.db.rollback()
@@ -85,5 +126,10 @@ class OrganizationService:
     async def delete(self, organization_id: UUID) -> None:
         organization = await self.get_by_id(organization_id)
 
-        await self.repository.delete(organization)
-        await self.db.commit()
+        try:
+            await self.repository.delete(organization)
+            await self.db.commit()
+
+        except Exception:
+            await self.db.rollback()
+            raise

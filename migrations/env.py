@@ -8,7 +8,9 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 from alembic import context
 from app.core.config import settings
 from app.database.base import Base
-from app.modules.organizations.models import Organization #type: ignore
+from app.modules.organizations.models import Organization  # type: ignore
+from app.modules.memberships.models import OrganizationMember # type: ignore
+from app.modules.users.models import User  # type: ignore
 
 config = context.config
 
@@ -22,6 +24,7 @@ config.set_main_option(
 )
 
 target_metadata = Base.metadata
+
 
 def run_migrations_offline() -> None:
     """Run migrations in 'offline' mode.
