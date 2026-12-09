@@ -4,9 +4,13 @@ from app.core.config import settings
 from app.database.session import close_db
 import logging
 from app.core.redis import close_redis
+from app.core.logging import setup_logging
+from app.core.error_handlers import register_exception_handlers
+from app.api.router import api_router
 
 from fastapi.middleware.cors import CORSMiddleware
 
+setup_logging()
 logger = logging.getLogger(__name__)
 
 
@@ -34,3 +38,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+register_exception_handlers(app)
+
+app.include_router(api_router, prefix="/api/v1")
