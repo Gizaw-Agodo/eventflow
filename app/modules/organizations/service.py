@@ -1,16 +1,16 @@
-
 from uuid import UUID
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.exceptions import ConflictException, NotFoundException
+from app.core.exceptions import ConflictException, NotFoundException, ForbiddenException
 from app.modules.organizations.models import Organization
 from app.modules.organizations.repository import OrganizationRepository
-from app.modules.organizations.schemas import OrganizationCreate, OrganizationUpdate
+from app.modules.organizations.schemas import OrganizationUpdate, OrganizationCreate
 from app.modules.memberships.repository import MembershipRepository
 from app.modules.users.repository import UserRepository
 from app.modules.memberships.models import OrganizationMember
+from app.modules.users.models import User
 
 
 class OrganizationService:
@@ -21,11 +21,52 @@ class OrganizationService:
         repository: OrganizationRepository,
         user_repository: UserRepository,
         membership_repository: MembershipRepository,
+        current_user: User,
     ):
         self.db = db
         self.repository = repository
         self.user_repository = user_repository
         self.membership_repository = membership_repository
+        self.current_user = current_user
+
+    async def _get_membership(
+        self,
+        organization_id: UUID,
+    ) -> OrganizationMember:
+        membership = await self.membership_repository.get(
+            organization_id=organization_id,
+            user_id=self.current_user.id,
+        )
+
+        if not membership:
+            raise NotFoundException("Organization not found")
+
+        return membership
+
+    async def _get_organization(
+        self,
+        organization_id: UUID,
+    ) -> Organization:
+        organization = await self.repository.get_by_id(organization_id)
+
+        if not organization:
+            raise NotFoundException("Organization not found")
+
+        return organization
+
+    async def _require_roles(
+        self,
+        organization_id: UUID,
+        allowed_roles: set[str],
+    ) -> OrganizationMember:
+        membership = await self._get_membership(organization_id)
+
+        if membership.role not in allowed_roles:
+            raise ForbiddenException(
+                "You do not have permission to perform this action"
+            )
+
+        return membership
 
     async def create(
         self,
@@ -95,6 +136,9 @@ class OrganizationService:
         organization_id: UUID,
         data: OrganizationUpdate,
     ) -> Organization:
+
+        await self._require_roles(organization_id, {"owner", "admin"})
+
         organization = await self.get_by_id(organization_id)
 
         updates = data.model_dump(exclude_unset=True)
@@ -115,15 +159,14 @@ class OrganizationService:
 
         except IntegrityError as exc:
             await self.db.rollback()
-            raise ConflictException(
-                "Organization slug already exists"
-            ) from exc
+            raise ConflictException("Organization slug already exists") from exc
 
         except Exception:
             await self.db.rollback()
             raise
 
     async def delete(self, organization_id: UUID) -> None:
+        await self._require_roles(organization_id, {"owner"})
         organization = await self.get_by_id(organization_id)
 
         try:

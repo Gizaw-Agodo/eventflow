@@ -2,6 +2,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Response, status
 
+from app.core.dependencies import get_current_user
 from app.modules.organizations.dependencies import get_organization_service
 from app.modules.organizations.schemas import (
     OrganizationCreate,
@@ -9,6 +10,7 @@ from app.modules.organizations.schemas import (
     OrganizationUpdate,
 )
 from app.modules.organizations.service import OrganizationService
+from app.modules.users.models import User
 
 router = APIRouter(
     prefix="/organizations",
@@ -23,13 +25,14 @@ router = APIRouter(
 )
 async def create_organization(
     data: OrganizationCreate,
-    owner_id: UUID,
+    current_user: User = Depends(get_current_user),
     service: OrganizationService = Depends(get_organization_service),
-):
-    return await service.create(
+) -> OrganizationResponse:
+    result = await service.create(
         data=data,
-        owner_id=owner_id,
+        owner_id=current_user.id,
     )
+    return OrganizationResponse.model_validate(result)
 
 
 @router.get(
@@ -37,9 +40,12 @@ async def create_organization(
     response_model=list[OrganizationResponse],
 )
 async def list_organizations(
+    _: User = Depends(get_current_user),
     service: OrganizationService = Depends(get_organization_service),
-):
-    return await service.get_all()
+) -> list[OrganizationResponse]:
+    result = await service.get_all()
+
+    return [OrganizationResponse.model_validate(val) for val in result]
 
 
 @router.get(
@@ -48,9 +54,11 @@ async def list_organizations(
 )
 async def get_organization(
     organization_id: UUID,
+    _: User = Depends(get_current_user),
     service: OrganizationService = Depends(get_organization_service),
-):
-    return await service.get_by_id(organization_id)
+) -> OrganizationResponse:
+    result = await service.get_by_id(organization_id=organization_id)
+    return OrganizationResponse.model_validate(result)
 
 
 @router.patch(
@@ -60,12 +68,11 @@ async def get_organization(
 async def update_organization(
     organization_id: UUID,
     data: OrganizationUpdate,
+    _: User = Depends(get_current_user),
     service: OrganizationService = Depends(get_organization_service),
-):
-    return await service.update(
-        organization_id=organization_id,
-        data=data,
-    )
+) -> OrganizationResponse:
+    result = await service.update(organization_id=organization_id, data=data)
+    return OrganizationResponse.model_validate(result)
 
 
 @router.delete(
@@ -74,8 +81,9 @@ async def update_organization(
 )
 async def delete_organization(
     organization_id: UUID,
+    _: User = Depends(get_current_user),
     service: OrganizationService = Depends(get_organization_service),
-):
-    await service.delete(organization_id)
+) -> Response:
+    await service.delete(organization_id=organization_id)
 
     return Response(status_code=status.HTTP_204_NO_CONTENT)

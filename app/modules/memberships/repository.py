@@ -47,6 +47,20 @@ class MembershipRepository:
 
         return list(result.scalars().all())
 
+    async def get_by_user_and_organization(
+        self,
+        user_id: UUID,
+        organization_id: UUID,
+    ) -> OrganizationMember | None:
+        result = await self.db.execute(
+            select(OrganizationMember).where(
+                OrganizationMember.user_id == user_id,
+                OrganizationMember.organization_id == organization_id,
+            )
+        )
+
+        return result.scalar_one_or_none()
+
     async def delete(
         self,
         membership: OrganizationMember,
