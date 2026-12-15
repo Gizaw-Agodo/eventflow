@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from app.core.exceptions import NotFoundException
+from app.core.exceptions import NotFoundException, ForbiddenException
 from app.modules.authorization.schemas import OrganizationAccess
 from app.modules.memberships.repository import MembershipRepository
 from app.modules.organizations.repository import OrganizationRepository
@@ -21,9 +21,7 @@ class AuthorizationService:
         organization_id: UUID,
         user: User,
     ) -> OrganizationAccess:
-        organization = await self.organization_repository.get_by_id(
-            organization_id
-        )
+        organization = await self.organization_repository.get_by_id(organization_id)
 
         if not organization:
             raise NotFoundException("Organization not found")
@@ -40,3 +38,21 @@ class AuthorizationService:
             user=user,
             membership=membership,
         )
+
+    async def require_organization_roles(
+        self,
+        organization_id: UUID,
+        user: User,
+        allowed_roles: set[str],
+    ) -> OrganizationAccess:
+        access = await self.require_organization_member(
+            organization_id=organization_id,
+            user=user,
+        )
+
+        if access.role not in allowed_roles:
+            raise ForbiddenException(
+                "You do not have permission to perform this action"
+            )
+
+        return access

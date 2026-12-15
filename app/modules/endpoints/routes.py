@@ -3,6 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, status
 from fastapi.responses import Response
+from app.modules.authorization.schemas import OrganizationAccess
 
 from app.modules.endpoints.dependencies import get_endpoint_service
 from app.modules.endpoints.schemas import (
@@ -11,7 +12,7 @@ from app.modules.endpoints.schemas import (
     EndpointUpdate,
 )
 from app.modules.endpoints.service import EndpointService
-
+from app.modules.authorization.dependencies import require_organization_roles
 
 router = APIRouter(
     prefix=(
@@ -34,6 +35,9 @@ async def create_endpoint(
     environment_id: UUID,
     payload: EndpointCreate,
     service: Annotated[EndpointService, Depends(get_endpoint_service)],
+    _: OrganizationAccess = Depends(
+        require_organization_roles("owner", "admin", "developer")
+    ),
 ) -> EndpointResponse:
     result = await service.create(
         organization_id=organization_id,
