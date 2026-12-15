@@ -86,3 +86,16 @@ class ProjectRepository:
             .order_by(Environment.created_at.asc())
         )
         return list(result.scalars().all())
+
+    async def get_environment_by_id(
+        self,
+        project_id: UUID,
+        environment_id: UUID,
+    ) -> Environment | None:
+        result = await self.db.execute(
+            select(Environment).where(
+                Environment.project_id == project_id,
+                Environment.id == environment_id,
+            )
+        )
+        return result.scalar_one_or_none()
