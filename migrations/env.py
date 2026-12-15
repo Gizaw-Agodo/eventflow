@@ -13,6 +13,7 @@ from app.modules.memberships.models import OrganizationMember # type: ignore
 from app.modules.users.models import User  # type: ignore
 from app.modules.projects.models import Project, Environment #type: ignore
 from app.modules.api_keys.models import APIKey #type: ignore
+from app.modules.endpoints.models import Endpoint #type: ignore
 
 config = context.config
 
