@@ -3,6 +3,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.subscriptions.models import EndpointSubscription
+from app.modules.endpoints.models import Endpoint
 
 
 class SubscriptionRepository:
@@ -47,14 +48,12 @@ class SubscriptionRepository:
         self,
         environment_id: UUID,
         event_type: str,
-    ) -> list[EndpointSubscription]:
-        from app.modules.endpoints.models import Endpoint
-
+    ) -> list[Endpoint]:
         result = await self.db.execute(
-            select(EndpointSubscription)
+            select(Endpoint)
             .join(
-                Endpoint,
-                Endpoint.id == EndpointSubscription.endpoint_id,
+                EndpointSubscription,
+                EndpointSubscription.endpoint_id == Endpoint.id,
             )
             .where(
                 Endpoint.environment_id == environment_id,

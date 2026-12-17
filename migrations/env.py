@@ -16,6 +16,7 @@ from app.modules.api_keys.models import APIKey #type: ignore
 from app.modules.endpoints.models import Endpoint #type: ignore
 from app.modules.events.models import Event #type:ignore
 from app.modules.subscriptions.models import EndpointSubscription #type:ignore
+from app.modules.deliveries.models import Delivery #type:ignore
 
 config = context.config
 
