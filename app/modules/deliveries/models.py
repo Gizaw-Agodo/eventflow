@@ -134,3 +134,59 @@ class Delivery(Base):
         onupdate=func.now(),
         nullable=False,
     )
+
+
+
+class DeliveryAttempt(Base):
+    __tablename__ = "delivery_attempts"
+
+    __table_args__ = (
+        Index(
+            "ix_delivery_attempts_delivery_created_at",
+            "delivery_id",
+            "created_at",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+    )
+
+    delivery_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("deliveries.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+
+    attempt_number: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+    )
+
+    response_status_code: Mapped[int | None] = mapped_column(
+        Integer,
+        nullable=True,
+    )
+
+    response_body: Mapped[str | None] = mapped_column(
+        Text,
+        nullable=True,
+    )
+
+    error: Mapped[str | None] = mapped_column(
+        Text,
+        nullable=True,
+    )
+
+    duration_ms: Mapped[int | None] = mapped_column(
+        Integer,
+        nullable=True,
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
