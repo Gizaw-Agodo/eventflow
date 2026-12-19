@@ -1,4 +1,3 @@
-
 import uuid
 from datetime import datetime
 from enum import Enum
@@ -14,6 +13,8 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
+
+from sqlalchemy import Uuid
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -80,6 +81,11 @@ class Delivery(Base):
         nullable=False,
     )
 
+    lease_token: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        nullable=True,
+    )
+
     attempt_count: Mapped[int] = mapped_column(
         Integer,
         default=0,
@@ -134,7 +140,6 @@ class Delivery(Base):
         onupdate=func.now(),
         nullable=False,
     )
-
 
 
 class DeliveryAttempt(Base):

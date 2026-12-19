@@ -9,6 +9,7 @@ from app.modules.endpoints.repository import EndpointRepository
 from app.modules.endpoints.schemas import EndpointCreate, EndpointUpdate
 from app.modules.projects.repository import ProjectRepository
 from app.modules.users.models import User
+from app.core.url_validation import validate_webhook_url
 
 
 class EndpointService:
@@ -77,6 +78,8 @@ class EndpointService:
                 project_id=project_id,
                 environment_id=environment_id,
             )
+
+            await validate_webhook_url(str(payload.url))
 
             endpoint = Endpoint(
                 environment_id=environment_id,
@@ -148,6 +151,7 @@ class EndpointService:
             update_data = payload.model_dump(exclude_unset=True)
 
             if "url" in update_data and update_data["url"] is not None:
+                await validate_webhook_url(str(payload.url))
                 update_data["url"] = str(update_data["url"])
 
             for field, value in update_data.items():

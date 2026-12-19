@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     DEBUG: bool = False
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
     REFRESH_TOKEN_EXPIRE_DAYS: int = 2
+    WEBHOOK_SIGNING_SECRET: str = ""
 
     API_KEY_PREFIX:str = "evf"
     API_KEY_BYTES:int = 32

@@ -1,4 +1,5 @@
 from uuid import UUID
+import uuid
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -90,7 +91,7 @@ class DeliveryRepository:
                     ((Delivery.status == "failed") 
                      & (Delivery.next_attempt_at <= now)
                      ),
-                     
+
                     (
                         (Delivery.status == "processing")
                         & (Delivery.lease_expires_at <= now)
@@ -111,6 +112,7 @@ class DeliveryRepository:
             delivery.status = "processing"
             delivery.locked_at = now
             delivery.lease_expires_at = now + timedelta(seconds=lease_duration_seconds)
+            delivery.lease_token = uuid.uuid4()
 
         await self.db.flush()
 

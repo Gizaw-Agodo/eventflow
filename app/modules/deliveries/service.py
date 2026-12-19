@@ -1,5 +1,6 @@
 from datetime import datetime, timezone, timedelta
 from uuid import UUID
+import uuid
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -64,6 +65,7 @@ class DeliveryService:
         self,
         delivery_id: UUID,
         response_status_code: int | None,
+        lease_token: uuid.UUID,
         response_body: str | None,
         error: str | None,
         duration_ms: int,
@@ -74,8 +76,11 @@ class DeliveryService:
             if not delivery:
                 raise NotFoundException("Delivery not found")
 
-            if delivery.status != DeliveryStatus.PROCESSING.value:
-                raise ConflictException("Delivery is not currently being processed")
+            if (
+                delivery.status != DeliveryStatus.PROCESSING.value
+                or delivery.lease_token != lease_token
+            ):
+                raise ConflictException( "Delivery lease is no longer owned by this worker")
 
             now = datetime.now(timezone.utc)
             attempt_number = delivery.attempt_count + 1
@@ -123,6 +128,7 @@ class DeliveryService:
             # Release the worker lease
             delivery.locked_at = None
             delivery.lease_expires_at = None
+            delivery.lease_token = None
 
             await self.db.commit()
 
