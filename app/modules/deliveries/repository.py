@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import or_, select
-from app.modules.deliveries.models import Delivery
+from app.modules.deliveries.models import Delivery, DeliveryStatus
 
 
 class DeliveryRepository:
@@ -117,3 +117,38 @@ class DeliveryRepository:
         await self.db.flush()
 
         return deliveries
+
+    async def release_claim(
+        self,
+        delivery_id: uuid.UUID,
+        lease_token: uuid.UUID,
+        delay_seconds: int = 5,
+    ) -> bool:
+        result = await self.db.execute(
+            select(Delivery)
+            .where(Delivery.id == delivery_id)
+            .with_for_update()
+        )
+        delivery = result.scalar_one_or_none()
+
+        if (
+            delivery is None
+            or delivery.status != DeliveryStatus.PROCESSING.value
+            or delivery.lease_token != lease_token
+        ):
+            return False
+
+        now = datetime.now(timezone.utc)
+
+        delivery.status = DeliveryStatus.PENDING.value
+        delivery.next_attempt_at = now + timedelta(
+            seconds=delay_seconds
+        )
+        delivery.last_error = "Worker failed before completing delivery"
+        delivery.locked_at = None
+        delivery.lease_expires_at = None
+        delivery.lease_token = None
+
+        await self.db.commit()
+
+        return True

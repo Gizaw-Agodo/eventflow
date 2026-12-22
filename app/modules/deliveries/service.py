@@ -80,7 +80,9 @@ class DeliveryService:
                 delivery.status != DeliveryStatus.PROCESSING.value
                 or delivery.lease_token != lease_token
             ):
-                raise ConflictException( "Delivery lease is no longer owned by this worker")
+                raise ConflictException(
+                    "Delivery lease is no longer owned by this worker"
+                )
 
             now = datetime.now(timezone.utc)
             attempt_number = delivery.attempt_count + 1
@@ -134,6 +136,20 @@ class DeliveryService:
 
             return delivery
 
+        except Exception:
+            await self.db.rollback()
+            raise
+
+    async def release_claim(
+        self,
+        delivery_id: uuid.UUID,
+        lease_token: uuid.UUID,
+    ) -> bool:
+        try:
+            return await self.delivery_repository.release_claim(
+                delivery_id=delivery_id,
+                lease_token=lease_token,
+            )
         except Exception:
             await self.db.rollback()
             raise

@@ -25,13 +25,35 @@ async def process_claimed_delivery(
     delivery: dict[Any, Any],
     http_client: DeliveryHTTPClient,
 ) -> None:
-    await process_delivery(
-        delivery_id=delivery["delivery_id"],
-        lease_token=delivery["lease_token"],
-        endpoint_url=delivery["endpoint_url"],
-        event_id=delivery["event_id"],
-        http_client=http_client,
-    )
+    try:
+        await process_delivery(
+            delivery_id=delivery["delivery_id"],
+            lease_token=delivery["lease_token"],
+            endpoint_url=delivery["endpoint_url"],
+            event_id=delivery["event_id"],
+            http_client=http_client,
+        )
+
+    except asyncio.CancelledError:
+        raise
+
+    except Exception:
+        logger.exception(
+            "Unexpected error processing delivery %s",
+            delivery["delivery_id"],
+        )
+
+        async with AsyncSessionLocal() as db:
+            service = DeliveryService(
+                db=db,
+                delivery_repository=DeliveryRepository(db),
+                attempt_repository=DeliveryAttemptRepository(db),
+            )
+
+            await service.release_claim(
+                delivery_id=delivery["delivery_id"],
+                lease_token=delivery["lease_token"],
+            )
 
 
 async def claim_deliveries() -> list[dict[Any, Any]]:
