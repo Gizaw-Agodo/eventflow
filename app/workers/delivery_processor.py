@@ -10,6 +10,7 @@ from app.modules.deliveries.repository import DeliveryRepository
 from app.modules.deliveries.attempt_repository import (
     DeliveryAttemptRepository,
 )
+from app.core.exceptions import NotFoundException
 from app.modules.deliveries.service import DeliveryService
 from app.modules.events.repository import EventRepository
 from app.workers.http_client import DeliveryHTTPClient
@@ -32,7 +33,7 @@ async def process_delivery(
 
     if event is None:
         logger.error("Event %s not found", event_id)
-        return
+        raise NotFoundException("Event not found")
 
     # 2. Serialize the event into exact request bytes.
     payload = json.dumps(
